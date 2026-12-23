@@ -1,0 +1,736 @@
+% !TEX TS-program = xelatex
+\documentclass[a4paper,11pt]{article}
+
+% ------------------------------------------------------------
+% Sprache, Schrift, Layout
+% ------------------------------------------------------------
+\usepackage[ngerman]{babel}
+\usepackage{fontspec}
+\setmainfont{Latin Modern Roman}
+\setsansfont{Latin Modern Sans}
+\setmonofont{DejaVu Sans Mono}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+\usepackage{microtype}
+\usepackage{csquotes}
+
+% ------------------------------------------------------------
+% Mathematik, Tabellen, Grafiken
+% ------------------------------------------------------------
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{caption}
+
+% ------------------------------------------------------------
+% Farben, Boxen, Listen
+% ------------------------------------------------------------
+\usepackage{xcolor}
+\definecolor{hsboBlue}{HTML}{003B71}
+\definecolor{lightBlue}{HTML}{E8F1FA}
+\definecolor{lightGray}{HTML}{F4F4F4}
+\definecolor{darkGray}{HTML}{333333}
+
+\usepackage[most]{tcolorbox}
+\tcbset{colback=lightGray, colframe=hsboBlue, arc=2mm, boxrule=0.8pt,
+        left=1.5mm, right=1.5mm, top=1mm, bottom=1mm}
+\newtcolorbox{hinweisbox}{title=\textbf{Hinweis}, colback=lightGray, colframe=darkGray}
+
+\usepackage{enumitem}
+\setlist[itemize]{topsep=3pt,itemsep=2pt}
+\setlist[enumerate]{topsep=3pt,itemsep=2pt}
+
+
+
+
+% ------------------------------------------------------------
+% Code-Listings
+% ------------------------------------------------------------
+\usepackage{listings}
+\lstdefinestyle{gdstyle}{
+    basicstyle=\ttfamily\small,
+    keywordstyle=\bfseries\color{hsboBlue},
+    commentstyle=\itshape\color{darkGray},
+    stringstyle=\color{darkGray},
+    numbers=left, numberstyle=\tiny, numbersep=8pt,
+    frame=single, breaklines=true, tabsize=4, showstringspaces=false
+}
+\lstset{style=gdstyle}
+
+% ------------------------------------------------------------
+% Hyperlinks, Kopf-/Fußzeile
+% ------------------------------------------------------------
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=hsboBlue, urlcolor=hsboBlue, citecolor=hsboBlue}
+
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{Labor für Autonome Systeme}
+\rhead{Vertiefungsprojekt}
+\cfoot{\thepage}
+
+% ------------------------------------------------------------
+% Titel
+% ------------------------------------------------------------
+\title{
+    \vspace{-1.5cm}
+   \large Vertiefungsprojekt\\[0.3cm]
+    \LARGE\textbf{Reinforcement Learning für ein Rennfahrzeug mit dynamischer Energieverteilung auf prozedural generierten Strecken}
+}
+\author{
+    Hochschule Bochum\\
+    Labor für Autonome Systeme\\[0.3cm]
+    Lennart Langer (Matrikelnummer 018363935)
+}
+\date{Wintersemester 2026/27}
+
+\begin{document}
+
+\maketitle
+\thispagestyle{empty}
+\vfill
+\begin{center}
+\begin{tabularx}{0.9\textwidth}{lX}
+\toprule
+\textbf{Betreuer} & Prof. Danner, Ph.D. \\
+\textbf{Abgabe} & \today \\\textbf{Repository} & \url{https://github.com/Crafter04/RL_Energy_Racer} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+\vfill
+
+\newpage
+\tableofcontents
+\newpage
+
+% ============================================================
+
+\section{Einleitung}
+
+\subsection{Motivation}
+Ein gutes Rennfahrzeug ist nicht zwangsläufig eines, das unter allen Zuständen jede Eigenschaft dauerhaft maximal ausreizt. Im Rennsport müssen begrenzte Ressourcen, etwa elektrische Energie oder die Haftung der Reifen, situationsabhängig eingesetzt werden. Auf einer langen Geraden zählt die Höchstgeschwindigkeit, in einer Kurve auf rutschigem Untergrund der Grip. Reinforcement Learning eignet sich zur Optimierung solcher Einsatzstrategien, weil diese nicht vorgegeben werden müssen, sondern über das Reward-Signal gelernt werden können.
+
+Im Praktikumsprojekt \glqq Künstliche Intelligenz\grqq\ wurde ein Agent trainiert, der ein Rennfahrzeug über Checkpoints steuert. Dabei zeigten sich drei Schwächen: Die Generalisierung auf neue Strecken war schwach, der Agent blieb häufig in der Wand stecken und eine einfache regelbasierte Steuerung war dem trainierten Agenten überlegen. Das Vertiefungsprojekt greift diese Punkte auf und erweitert die Aufgabe um eine zusätzliche Entscheidungsebene.
+
+\subsection{Zielsetzung des Vertiefungsprojekts}
+Ziel ist ein Reinforcement-Learning-Agent, der ein Fahrzeug nicht nur lenkt und
+beschleunigt, sondern zusätzlich ein Energiebudget dynamisch auf drei
+Fahreigenschaften verteilt: Grip, Höchstgeschwindigkeit und Beschleunigung. Die
+Strecken sind prozedural erzeugt und enthalten rutschige Zonen. Da sich die
+Strecke während des Trainings laufend ändert, sieht der Agent nie zweimal
+dieselbe Gesamtstrecke, wohl aber wiederkehrende Streckenteile in neuen
+Kombinationen. Untersucht werden zwei Fragen:
+\begin{enumerate}
+    \item Wie gut generalisiert der Agent auf neue Streckenteile, also auf
+          unbekannte Kombinationen bekannter Bausteine sowie auf leicht und
+          stärker veränderte Bausteine?
+    \item Wie schneidet der Agent im Vergleich zu einer regelbasierten
+          Steuerung ab?
+\end{enumerate}
+Die dynamische Energieverteilung ist Teil des Fahrzeugmodells und wird
+beschrieben und beobachtet, aber nicht systematisch untersucht, da keine
+Vergleichsvariante ohne Energieverteilung trainiert wurde.
+
+\subsection{Abgrenzung zum ursprünglichen KI-Projekt}
+Gemeinsam ist in beiden Projekten das übergeordnete Ziel (ein Fahrzeug, das gut fährt), das Framework (Godot mit Godot RL Agents), das Fahrzeugmodell (\texttt{VehicleBody3D}) und das Prinzip der Checkpoints. Jedoch wurde vieles sehr grundlegend verändert (Tabelle~\ref{tab:abgrenzung}).
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.0cm}XX}
+\toprule
+\textbf{Aspekt} & \textbf{KI-Projekt} & \textbf{Vertiefungsprojekt} \\
+\midrule
+Strecken & wenige handgebaute Strecken (inkl. gespiegelter Variante) & zufällig generiert, regelmäßig neue Strecke \\
+Untergrund & einheitlich & Grip-Feld mit rutschigen Zonen \\
+Fahrzeug & Gas und Lenkung & zusätzlich Energieverteilung (Grip, Speed, Beschleunigung) \\
+Action Space & 2 Dimensionen & 5 Dimensionen \\
+Beobachtung & Geschwindigkeit, 3 Checkpoints, Raycasts, Nachbarn & zusätzlich Gate-Richtungen, Energie, Grip (aktuell und voraus), Wandverweildauer \\
+Reward & Rewards bis 2500 pro Ereignis, Schritt-Rewards klein & normierte Skala (Checkpoint = 2,5), Heading-, Wand-Escape- und Idle-Terme \\
+Episodenende & Fortschritts-Timer, Wand-Stuck & Stuck, Idle, Überschlag, falsche Gates, Zeitlimit \\
+Spawns & Checkpoints, alte Stuck-Stellen & zufällig, am Wandrand, rückwärts, Nase an der Wand, Pulk, Wiederholung von Stuck-Stellen \\
+Training & mehrere Agenten, maximal 4 je Strecke & 8 parallele Fahrzeuge mit gemeinsamer Policy (rechenleistungsabhängig skalierbar) \\
+Evaluation & Trainingsplot, Vergleich mit regelbasierter Baseline & Testläufe auf Basis- und leicht veränderten Strecken, Vergleich mit regelbasierter Baseline \\
+\bottomrule
+\end{tabularx}
+\caption{Abgrenzung zum KI-Projekt}
+\label{tab:abgrenzung}
+\end{table}
+
+Das Wissen aus dem KI-Projekt diente als Ausgangslage. Insbesondere die Wand-Recovery wurde gezielt adressiert (Abschnitt~\ref{sec:reward} und~\ref{sec:spawn}). Auch die Generalisierung wird durch die ständig wechselnden Zufallsstrecken gefördert.
+
+% ============================================================
+\section{Methodik}
+
+\subsection{Beschreibung der entwickelten Konzepte und Methoden}
+
+\subsubsection{Dynamische Energieverteilung}
+\label{sec:energie}
+Das Fahrzeug verfügt über ein Energiebudget, das zu jedem Zeitpunkt zu 100\,\% auf drei Eigenschaften verteilt ist. Der Zustand ist ein Vektor $\mathbf{e}=(e_g,e_v,e_a)$ mit $e_i\ge 0$ und $e_g+e_v+e_a=1$ für Grip, Höchstgeschwindigkeit und Beschleunigung. Es handelt sich also um eine Umverteilung eines konstanten Budgets; mehr Energie für eine Eigenschaft bedeutet zwingend weniger für die anderen.
+
+Der Agent gibt drei Rohwerte $x_i\in[-1,1]$ aus. Diese werden auf $[0,1]$ abgebildet und zu Anteilen normiert:
+\begin{equation}
+e_i^{\text{Ziel}} = \frac{(x_i+1)/2}{\sum_j (x_j+1)/2}.
+\end{equation}
+Die wirksame Verteilung bewegt sich mit konstanter Rate $r$ geradlinig auf das Ziel zu. Da der Zustandsraum $\{\mathbf{e}\ge 0,\ \sum_i e_i = 1\}$ konvex ist, bleibt jede Zwischenstufe gültig:
+\begin{equation}
+\mathbf{e}_{t+1} = \mathbf{e}_t + \bigl(\mathbf{e}^{\text{Ziel}}-\mathbf{e}_t\bigr)\,
+\min\!\left(1,\ \frac{r\,\Delta t}{\lVert \mathbf{e}^{\text{Ziel}}-\mathbf{e}_t\rVert_2}\right),
+\quad r = 0{,}01\,\mathrm{s^{-1}}.
+\end{equation}
+Aus jedem Anteil wird ein Multiplikator berechnet:
+\begin{equation}
+m(e) = m_{\min} + (3-3\,m_{\min})\,e, \quad m_{\min}=0{,}5.
+\end{equation}
+Bei Gleichverteilung ($e=\tfrac13$) ist $m=1$, bei $e=0$ ist $m=0{,}5$ und bei $e=1$ ist $m=2$. Der Multiplikator wirkt wie folgt:
+\begin{itemize}
+    \item \textbf{Beschleunigung:} Die Motorkraft wird mit $m(e_a)$ skaliert.
+    \item \textbf{Höchstgeschwindigkeit:} Das Limit beträgt $v_{\max} = 35\,\mathrm{m/s}\cdot m(e_v)$. Ab $90\,\%$ davon wird die Motorkraft linear auf null reduziert, sodass die Drosselung am Limit nicht abrupt einsetzt.
+    \item \textbf{Grip:} Die Reibung jedes Rades wird mit $m(e_g)$ und dem lokalen Grip des Untergrunds skaliert.
+\end{itemize}
+
+\subsubsection{Streckengenerierung und Untergrund}
+\label{sec:strecken}
+
+Die Strecken entstehen in zwei Schritten.
+
+\paragraph{Streckenform.} Ein Generator baut auf einem Raster von $32\times 20$ Zellen (je $20\,m \times 20\,m$) eine geschlossene Schleife aus einem Fundus von acht Streckenteilen: Gerade, Kurve, Kreuzung, lange Gerade, Schikane, Haarnadel, lange Kurve und Kehre. Das Verfahren steuert drei zufällige Wegpunkte an und löst Sackgassen durch Backtracking. Schlägt die Generierung wiederholt fehl, wird die letzte gültige Strecke oder eine einfache Rechteckstrecke verwendet. Kreuzungen (in begrenzter Anzahl) lassen zu, dass die Strecke dieselbe Zelle zweimal befährt. Nach jeweils zwei Builder-Episoden (siehe Abschnitt~\ref{sec:spawn}) wird eine neue Strecke erzeugt.
+
+\paragraph{Aufbau in 3D und Checkpoints.}
+Ein Builder setzt die vom Generator gelieferte Teileliste (in Fahrtreihenfolge) in eine 3D-Strecke um. Für jeden Teilnamen gibt es einen Ordner mit einer oder mehreren Szenen, aus denen zufällig eine Variante gewählt wird. Gespiegelte Teile werden entweder durch eine vorbereitete \texttt{\_M}-Szene oder durch Skalierung mit $-1$ an der Z-Achse erzeugt. Die Kreuzung ist vierseitig symmetrisch und wird nie gedreht oder gespiegelt. An Kreuzungszellen wird nur eine Kreuzungsszene platziert, eine zusätzliche Gerade wird dort nicht erzeugt.
+
+Entlang der Strecke werden \texttt{Area3D}-Gates erzeugt (Index 0 = Start/Ziel). Teile mit eigenen \texttt{Marker3D}-Knoten liefern ihre Gates selbst, wobei die Marker nach ihrer Position entlang der Streckenmittellinie sortiert werden. Teile ohne Marker erhalten automatisch ein Gate an der Ausgangskante. Aus den Gates werden Streckenlänge, Fortschritt entlang der Runde ($0\ldots L$) und die Vorder-/Hintermann-Zuordnung berechnet. Die Gate-Positionen dienen dem Agenten außerdem zur Orientierung.
+
+\paragraph{Untergrund.} Über der Strecke liegt ein Grip-Feld aus Perlin-Rauschen (Frequenz $0{,}01\,\mathrm{m^{-1}}$):
+\begin{equation}
+g(\mathbf{x}) = 1 - (1-g_{\min})\cdot\operatorname{smoothstep}\big(\theta,\theta+\sigma,\,n(\mathbf{x})\big),
+\end{equation}
+mit $g_{\min}=0{,}3$, $\theta=0{,}06$ und $\sigma=0{,}5$. Für jede neue Strecke wird das Feld so lange neu erzeugt, bis zwischen 4\,\% und 25\,\% der Streckenzellen rutschig sind (Grip unter $0{,}9$). Der Untergrund wird in Asphalt ($g\ge 0{,}9$), nass ($0{,}4\le g<0{,}9$) und Eis ($g<0{,}4$) eingeteilt. Die Reibung der Räder folgt dem Feld mit einer kurzen Glättung, damit sie an Fleckenrändern nicht abrupt springt.
+
+\subsection{Technische Umsetzung}
+
+\subsubsection{Observation Space}
+Der Beobachtungsraum ist kontinuierlich und besteht aus 31 skalaren Werten sowie den Raycast-Gruppen (Tabelle~\ref{tab:obs}). Entfernungen werden mit 50\,m normiert und auf $[-1,1]$ begrenzt.
+
+\begin{table}[h]
+\centering
+\begin{tabularx}{\textwidth}{lcX}
+\toprule
+\textbf{Beobachtung} & \textbf{Anzahl} & \textbf{Bedeutung} \\
+\midrule
+Geschwindigkeit & 2 & Längs- und Quergeschwindigkeit im Fahrzeugsystem \\
+Nächste 3 Gates & 12 & je Gate: Position (quer, vorne) und Richtung (quer, vorne), lokal \\
+Wandkontakt & 2 & in der Wand (ja/nein), Verweildauer in der Wand (normiert auf 0--1) \\
+Energie und Grip & 4 & aktuelle Verteilung $(e_g,e_v,e_a)$, mittlerer Grip unter den Rädern \\
+Grip voraus & 3 & Grip an den nächsten 3 Gates \\
+Vorder- und Hintermann & 8 & je 4 Werte: Relativposition und Relativgeschwindigkeit (längs, quer) \\
+Raycasts Wand & 23 & 11 Abstandssensoren rundum, 12 dicht gebündelt nach vorne \\
+Raycasts Fahrzeuge & 23 & 11 Abstandssensoren rundum, 12 dicht gebündelt nach vorne \\
+\bottomrule
+\end{tabularx}
+\caption{Observation Space}
+\label{tab:obs}
+\end{table}
+
+Gegenüber dem vorherigen KI-Projekt sind die Fahrtrichtung der Gates, die Energieverteilung des Fahrzeugs, der aktuelle sowie der vorausliegende Grip und die Wandverweildauer neu. Letztere erlaubt es der Policy, kurzen Wandkontakt von einem festgeklemmten Zustand zu unterscheiden.
+
+\subsubsection{Action Space}
+Der Aktionsraum ist kontinuierlich mit fünf Dimensionen im Bereich $[-1,1]$:
+\begin{itemize}
+    \item \texttt{accelerate}: Antriebskraft ($1$ = Vollgas, negativ = bremsen bzw. rückwärts),
+    \item \texttt{steer}: Lenkwinkel der Vorderräder,
+    \item \texttt{energy} (3 Werte): Zielverteilung des Energiebudgets (Abschnitt~\ref{sec:energie}).
+\end{itemize}
+
+\subsubsection{Reward-Funktion}
+\label{sec:reward}
+Die Reward-Skala wurde gegenüber dem KI-Projekt neu aufgebaut. Statt Ereignissen mit Beträgen bis 2500 sind alle Terme relativ zu einem Checkpoint definiert, dessen Belohnung im Training $2{,}5$ beträgt (Tabelle~\ref{tab:reward}). Während des Wandkontakts wird der Fortschrittsterm ausgesetzt, die Idle-Strafe greift in der Wand ebenfalls nicht, da der Idle-Zähler dort zurückgesetzt wird. Alle übrigen Terme bleiben aktiv.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.2cm}cX}
+\toprule
+\textbf{Term} & \textbf{Wert} & \textbf{Beschreibung} \\
+\midrule
+Checkpoint & $+2{,}5$ & Gate in der erwarteten Reihenfolge \\
+Runde & $+25$ & Zusatz bei vollendeter Runde \\
+Fortschritt & $+0{,}25$ je m & Verringerung der Distanz zum nächsten Gate \\
+Heading & $0{,}5$ (Faktor) & Skaliert die Änderung der Ausrichtung zum nächsten Gate (Cosinus): Hindrehen wird belohnt, Wegdrehen bestraft \\
+Wandgefahr & $0{,}2$ (Faktor) & Skaliert die Änderung des Raycast-Maximums: Annäherung an die Wand wird bestraft, Entfernen belohnt \\
+Wandverweilstrafe & $-0{,}1$ bis $-0{,}4$ & je Schritt in der Wand, wächst mit der Verweildauer, gedeckelt \\
+Wand-Rückerstattung & $55\,\%$ & der gezahlten Wandstrafe beim Verlassen (nach mind.\,0,3\,s) \\
+Escape-Bonus & $+2{,}5$ & einmal pro Fahrzeug-Episode beim Verlassen der Wand \\
+Fahrzeugkontakt & $-1{,}5$ & Strafe bei Berührung (Überlappung) eines anderen Fahrzeugs \\
+Fahrzeuggefahr & $0{,}1$ (Faktor) & Skaliert die Änderung des Raycast-Maximums: Annäherung an andere Fahrzeug wird bestraft, Entfernen belohnt \\
+Überholen / Überholt werden & $+0{,}5$ / $-0{,}7$ & paarweise Positionsänderung \\
+Falsches Gate & $-5{,}0$ & nicht erwartetes Gate (einmalig je Gate) \\
+Idle & $-0{,}03$ je Schritt & Geschwindigkeit unter 1\,m/s nach 1\,s Schonfrist \\
+Abbruchstrafen & $-5{,}0$ / $-1{,}0$ / $-0{,}5$ & Stuck / Idle / Überschlag \\
+\bottomrule
+\end{tabularx}
+\caption{Reward-Terme mit den im Training verwendeten Werten}
+\label{tab:reward}
+\end{table}
+
+Der Fortschrittsterm lautet mit der Distanz $d_t$ zum nächsten Gate
+\begin{equation}
+R^{\text{prog}}_t = \alpha\,(d_{t-1}-d_t)\cdot \mathbb{1}_{\lnot\text{Wand}}, \quad \alpha=0{,}25.
+\end{equation}
+Die Wandterme bestehen aus einem Gefahrenterm mit der normierten Wandnähe $\delta_t$ und einer Verweilstrafe:
+\begin{equation}
+R^{\text{wand}}_t = -\beta\,(\delta_t-\delta_{t-1}) \;-\; \mathbb{1}_{\text{Wand}}\cdot\min\!\big(c\,(1+\tau),\,c_{\max}\big),
+\end{equation}
+mit $\beta=0{,}2$, $c=0{,}1$, $c_{\max}=0{,}4$ und der Verweildauer $\tau$ in Sekunden. Beim Verlassen der Wand nach mindestens 0,3\,s werden 55\,\% der in diesem Aufenthalt gezahlten Strafe zurückerstattet, so lohnt sich das Verlassen der Wand insgesamt.
+
+Der Reward wurde in mehreren Schritten geformt. Drei Beobachtungen aus der Entwicklung waren prägend:
+\begin{itemize}
+    \item Nach einem Wandcrash befreite sich der Agent nicht, weil die dafür notwendige Aktion (Rückwärtsfahren) noch bestraft wurde, da sie die Distanz zum nächsten Gate vergrößert. Der Fortschrittsterm wird deshalb im Wandkontakt ausgesetzt, sodass Rückwärtsfahren weder belohnt noch bestraft wird.
+    \item Ohne gedeckelte Wandstrafe überdeckte ein langer Wandaufenthalt das restliche Signal. Der Deckel ($c_{\max}$) und die Rückerstattung lösen dieses Problem.
+    \item Eine zu niedrige Fortschrittsbelohnung bei gleichzeitig zu häufigem Training von Stuck-Situationen führte dazu, dass der Agent zwar sehr zuverlässig aus Wänden herauskam, danach aber nicht mehr normal fuhr und weiter die Befreiungsmanöver ausführte. Die Fortschrittsbelohnung und der Anteil der Stuck-Spawns müssen daher aufeinander abgestimmt sein.
+\end{itemize}
+
+\subsubsection{Episodenlogik und Spawnlogik}
+\label{sec:spawn}
+Im Folgenden werden zwei Arten von Episoden unterschieden: Eine Fahrzeug-Episode ist die Fahrt eines einzelnen Fahrzeugs von seinem Spawn bis zu seinem Abbruch. Eine Builder-Episode betrifft alle Fahrzeuge gemeinsam. An ihrem Ende werden alle zurückgesetzt, gegebenenfalls auf einer neuen Strecke.
+
+Im KI-Projekt wurde das Zeitlimit mit jedem Checkpoint verlängert. Gute Fahrzeuge erzeugten dadurch sehr lange Fahrzeug-Episoden, langsame oder festhängende Fahrzeuge nur kurze. Das erschwert die Gewichtung der Daten: Hängt ein Großteil der Fahrzeuge dauernd in der Wand, während einzelne Fahrzeuge einen sehr langen, fehlerfreien Lauf fahren, ist unklar, wie diese beiden Extreme gegeneinander zu bewerten und die Reward-Terme zu skalieren sind. Im Vertiefungsprojekt erhalten daher alle Fahrzeuge dasselbe Zeitlimit (600\,s). Fehlverhalten wird über feste Abbruchbedingungen beendet, sodass Fahrzeug-Episoden vergleichbar bleiben und sich der Reward einfacher skalieren lässt. Ein möglicher Nachteil ist, dass Fahrzeuge zu Beginn des Trainings länger in wenig lehrreichen Situationen bleiben, was die Abbruchbedingungen jedoch begrenzen. Ob ein schrittweise erhöhtes Zeitlimit das Training beschleunigen würde, wurde nicht untersucht. Eine Fahrzeug-Episode endet nach:
+
+\begin{itemize}
+    \item 30\,s ununterbrochen in der Wand (Stuck),
+    \item 8\,s Stillstand außerhalb der Wand (Idle),
+    \item 2\,s auf dem Dach (Überschlag),
+    \item drei verschiedenen falschen Gates hintereinander (Falsch abgebogen),
+    \item 60\,s ohne neuen Checkpoint (kein Fortschritt),
+    \item Erreichen des Zeitlimits.
+\end{itemize}
+Damit der Agent auch seltene, schwierige Situationen sieht, werden Respawns gezielt gesteuert. Die Entscheidung läuft in folgender Reihenfolge ab:
+\begin{enumerate}
+    \item \textbf{Pulk-Start (je Builder-Episode):} Mit einer Wahrscheinlichkeit von 20\,\% starten alle Fahrzeuge gemeinsam als Raster kurz vor einem zufälligen Gate mitten auf der Strecke, damit sie sich gebündelt begegnen.
+    \item \textbf{Zufälliger Spawn (je Fahrzeug):} Andernfalls wird ein Fahrzeug mit Wahrscheinlichkeit $p_\text{zufällig} = 40\,\%$ an einem zufälligen Gate platziert (nicht am Startgate), sonst auf dem Startraster. Der zufällige Spawn ist leicht seitlich versetzt, leicht verdreht und wird mit je einer eigenen Wahrscheinlichkeit zu einer Sonderform (die Sonderformen werden unabhängig voneinander zufällig bestimmt und können kombiniert auftreten):
+    \begin{itemize}
+        \item \emph{Wandrand:} Position am Straßenrand, Fahrzeug teilweise in die Wand gerichtet,
+        \item \emph{Verkehrte Fahrtrichtung:} Fahrzeug um $180^\circ$ gedreht, damit der Agent lernt, die falsche Richtung zu erkennen und zu wenden,
+        \item \emph{Nase an der Wand:} Ein seitlicher Raycast findet die Wand, das Fahrzeug wird mit geringem Abstand zur Wand platziert.
+    \end{itemize}
+    \item \textbf{Stuck-Stellen:} Stellen, an denen irgendein Fahrzeug festhing, werden in einem gemeinsamen Pool gespeichert (je Strecke, begrenzt) und können später als Startpunkt dienen.
+\end{enumerate}
+\paragraph{Freiraumprüfung:} Befindet sich bereits ein anderes Fahrzeug innerhalb eines Radius von \(6\,\mathrm{m}\) um die gewählte Spawn-Position, wird diese verworfen und eine neue zufällig gewählt. Insgesamt werden bis zu sechs Spawn-Versuche durchgeführt. Ab dem zweiten Versuch wird dabei ein zufälliger Spawn erzwungen, um wiederholt blockierte Positionen auf dem Startraster zu vermeiden. Sind auch nach dem sechsten Versuch alle Positionen blockiert, wird die zuletzt gewählte Position dennoch verwendet. Beim gleichzeitigen Platzieren aller Fahrzeuge (Raster- und Pulk-Start) entfällt die Prüfung, da die übrigen Fahrzeuge ebenfalls versetzt werden.
+\newline
+
+Eine Builder-Episode endet nach einem simulierten Zeitlimit. Nach jeweils zwei Builder-Episoden wird eine neue Strecke erzeugt, andernfalls werden die Fahrzeuge auf derselben Strecke zurückgesetzt. Die Fahrzeuge werden dabei wiederverwendet, damit ihre Controller beim RL-Sync registriert bleiben.
+
+\subsection{Verwendetes Framework und Tools}
+
+\begin{table}[h]
+\centering
+\begin{tabularx}{0.9\textwidth}{lX}
+\toprule
+\textbf{Aspekt} & \textbf{Beschreibung} \\
+\midrule
+Engine & Godot v4.1 mono \\
+Programmiersprache & GDScript \\
+RL-Bibliothek & Godot RL Agents mit Stable-Baselines3 (PPO) \\
+Fahrzeugmodell & \texttt{VehicleBody3D}, Größenfaktor 0,8 \\
+Physik & 60 Ticks pro Sekunde, Zeitfaktor 1 \\
+Parallelisierung & 8 Fahrzeuge, gemeinsame Policy \\
+Hardware / Software & Microsoft Surface Pro 8, Windows 11, nur CPU; Python 3.10.20, Stable-Baselines3 2.4.0, PyTorch 2.8.0 (CPU), NumPy 1.26.4, Gymnasium 1.0.0 \\
+\bottomrule
+\end{tabularx}
+\caption{Technische Übersicht}
+\end{table}
+
+% ============================================================
+\section{Experiment}
+
+\subsection{Trainingsverfahren und Trainingsparameter}
+Trainiert wurde mit PPO über Godot RL Agents und Stable-Baselines3 in einer
+einzigen Phase, die Energieverteilung war von Beginn an aktiv.
+\begin{table}[h]
+\centering
+\begin{tabularx}{0.7\textwidth}{lX}
+\toprule
+\textbf{Parameter} & \textbf{Wert} \\
+\midrule
+n\_steps & 512 \\
+Batch Size & 256 \\
+Epochen je Update & 5 \\
+target\_kl & 0,02 \\
+Lernrate & $5\cdot 10^{-5}$ \\
+Clip-Bereich & 0,15 \\
+Diskontfaktor $\gamma$ & 0,995 \\
+Entropie-Koeffizient & 0,001 \\
+Trainingsschritte & 3\,Millionen \\
+\bottomrule
+\end{tabularx}
+\caption{PPO-Hyperparameter (übrige Werte: Standard von Stable-Baselines3)}
+\end{table}
+
+Die Werte wurden in kürzeren Trainingsläufen mit je etwa 1\,600
+Fahrzeug-Episoden ermittelt. Bei so kurzen Läufen sind Einstellungen im
+Vorteil, die schnell lernen, auch wenn sie später weniger stabil sind. Die
+zunächst als beste ermittelte Lernrate von $3\cdot10^{-4}$ wurde deshalb
+nachträglich auf $5\cdot10^{-5}$ gesenkt.
+
+\subsection{Systematische Evaluation des trainierten Agenten}
+
+\subsubsection{Evaluationsprotokoll}
+\label{sec:evalprotokoll}
+Paralleles Training und Testen wird von Godot RL Agents nicht unterstützt. Die Auswertung stützt sich daher auf zwei getrennte Datenquellen: das Training-Logging für den Lernverlauf und separate Testläufe mit eingefrorener Policy für die Generalisierung. In den Testläufen fahren je Strecke 8 Fahrzeuge gleichzeitig, die sich wie im Training gegenseitig beeinflussen. Je Strecke wurden zwei Builder-Episoden mit je 8 Fahrzeugen und einem Zeitlimit von 600 s aufgezeichnet. Vorzeitig beendete Fahrzeuge (Stuck, Idle usw.) wurden neu gesetzt. Je Strecke entstehen so mindestens 16 Fahrzeug-Episoden. Die tatsächliche Anzahl hängt von der Zahl der vorzeitigen Abbrüche ab. Auf den Teststrecken entstehen so zwischen 21 und 29 Fahrzeug-Episoden (Median 23, Mittelwert 24,0).
+
+Die Spawns entsprechen denen des Trainings (Startraster, zufällig, Stuck-Stellen, Pulk), nur etwa 40\,\% der Fahrzeug-Episoden starten am Raster. Der Test enthält damit mehr Problemsituationen als ein reiner Rennstart. Stuck-Stellen werden allerdings je Strecke gespeichert und stehen nach einem Streckenwechsel nicht mehr zur Verfügung.
+
+Geplant waren drei Kategorien von Teststrecken (vgl. Tabelle~\ref{tab:strecken}):
+\begin{itemize}
+    \item \textbf{Basis:} Strecken aus dem Generator, mit dem trainiert wurde.
+    \item \textbf{Leicht modifizierte Bausteine:} gleiche Grundlage, aber leichte Änderungen an einzelnen Streckenteilen (Tabelle in Abschnitt~\ref{sec:strecken}).
+    \item \textbf{Stark veränderte Bausteine:} Streckenteile, die anders aufgebaut sind als im Training. Diese Kategorie wurde nur qualitativ beobachtet (siehe Abschnitt~\ref{sec:generalisierung}), da sich zeigt, dass der Agent sie teils nicht lösen kann.
+\end{itemize}
+
+\begin{table}[h]
+\centering
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+\textbf{Verwendung} & \textbf{Eigenschaften} \\
+\midrule
+Training & prozedural, wechselnd \\
+Test (Basis) & Generator wie im Training, andere Seeds; gleiche Builder-Episodendauer \\
+Test (leicht verändert) & Lange Kurve: Form von \glqq J\grqq{} zu \glqq S\grqq{} verändert; Kehre: mittlerer Block entfernt (Checkpoints außen bleiben); Haarnadel: rauere Wände. Jeweils als zusätzliche parallele Variante im Fundus. \\
+Test (stark verändert) & \emph{nur qualitativ beobachtet}, siehe Abschnitt~\ref{sec:generalisierung} \\
+Test (Baseline) & regelbasierte Steuerung auf Basis-Strecken (eigene Zufallsstrecken, nicht identisch mit denen des Agenten) \\
+\bottomrule
+\end{tabularx}
+\caption{Übersicht der Trainings- und Evaluationsstrecken}
+\label{tab:strecken}
+\end{table}
+
+Pro Fahrzeug-Episode werden die in der Evaluationsdatei erfassten Größen protokolliert (u.\,a.\ Checkpoints, Runden, Strecke, mittlere Geschwindigkeit, Wandzeit, Abbruchgrund, Energieverteilung, Grip). Für den Vergleich werden je Variante sieben Strecken ausgewertet. Wo mehr aufgezeichnet wurden (leicht verändert: neun, Baseline: zehn), zählen die ersten sieben nach Aufnahmezeit.
+
+Mittelwerte werden zuerst je Strecke über alle Fahrzeug-Episoden und dann über die Strecken gebildet, sodass jede Strecke dasselbe Gewicht hat. Angegeben wird die Spannweite über die Strecken in eckigen Klammern. Da rohe Checkpoints und Runden von der Streckenlänge abhängen, werden zusätzlich die Checkpoints pro Minute und der Anteil der Fahrzeit in der Wand betrachtet.
+
+\subsubsection{Vergleichsvarianten}
+\begin{itemize}
+    \item Trainierter Agent mit dynamischer Energieverteilung.
+    \item Regelbasierte Baseline: lenkt auf das nächste Gate und regelt auf eine feste Zielgeschwindigkeit von 9\,m/s. Sie hat kaum eine Recovery-Strategie, die Energieverteilung ist ausgeschaltet (konstant $(\tfrac13,\tfrac13,\tfrac13)$, alle Multiplikatoren gleich 1).
+\end{itemize}
+Verglichen wird in zwei Schritten: Zuerst der Agent auf Basis-Strecken gegen den Agenten auf leicht veränderten Bausteinen (Generalisierung), danach der Agent gegen die Baseline auf Basis-Strecken. Die Baseline fuhr auf eigenen, zufällig erzeugten Strecken derselben Verteilung, nicht auf denselben Strecken wie der Agent. Der Vergleich ist daher ein Vergleich zweier Stichproben aus derselben Streckenverteilung und kein gepaarter Vergleich. Zeitlimit und Fahrzeuganzahl sind identisch. Eine Vergleichsvariante ohne Energieverteilung wurde für den Agenten nicht trainiert.
+
+% ============================================================
+\section{Ergebnisse}
+
+\subsection{Diskussion der Ergebnisse}
+
+\subsubsection{Trainingsverlauf}
+Abbildung~\ref{fig:training} zeigt den Verlauf über rund 1\,830 Fahrzeug-Episoden (gleitender Mittelwert über 100 Episoden). Es gab nur eine Trainingsphase, die Energieverteilung war von Beginn an aktiv. Mit \enquote{Episode} ist im Folgenden eine Fahrzeug-Episode gemeint.
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth,height=0.85\textheight,keepaspectratio]{training_entwicklung.pdf}
+\caption{Trainingsverlauf (Einzelepisoden hell, Mittelwert über 100 Episoden kräftig).}
+\label{fig:training}
+\end{figure}
+
+
+
+
+
+\paragraph{Anlaufphase.} In den ersten etwa 800 Episoden macht der Agent visuell wenig Fortschritt in Richtung des eigentlichen Zieles, der Reward ist durchschnittlich negativ. Die zurückgelegten Meter sind meist zweistellig, mit einer mittleren Geschwindigkeit von etwa 1\,m/s. Der Anteil der Fahrt in falscher Richtung liegt in dieser Phase im Mittel bei etwa 20\,\%. Ab etwa Episode 800 setzt ein sprunghafter Anstieg ein, der bis etwa Episode 1\,250 anhält. Der Anstieg fällt zeitlich mit dem Erlernen der Wandbefreiung zusammen: Die Zahl der Wandeintritte erreicht bei etwa Episode 900 ihr Maximum (rund 25 je Episode), danach pendelt sie sich bei etwa 10 bis 15 ein. Eine mögliche Erklärung ist, dass der Agent erst dann sinnvoll fahren kann, wenn er nach einer Wandbefreiung weiß, wohin er danach fahren muss. Dies ist eine Vermutung und wurde nicht gesondert geprüft.
+
+\paragraph{Leistung nach dem Durchbruch.} Nach dem Durchbruch verbessert sich der Agent nur noch langsam, die Kurven schwanken etwas. Die gleitenden Mittelwerte zeigen einen welligen, aber insgesamt positiven Trend mit zunehmend abnehmenden Leistungszuwächsen. Im Mittel erreicht der Agent etwa 400 Checkpoints, 6\,000 bis 6\,500\,m Strecke und rund zwei Runden je Episode bei einer mittleren Geschwindigkeit von etwa 17\,m/s. Die Geschwindigkeit bleibt nach dem Anstieg weitgehend stabil und weist nur zwei kleine Einbrüche auf. Der Reward pro Minute liegt bei etwa 300 bis 350. Das beste Fenster um Episode 1\,650 erreicht etwa 540 Checkpoints und 8\,500\,m. Danach geht die mittlere Leistung zurück, bleibt aber auf einem insgesamt hohen Niveau. Die verbleibenden Schwankungen könnten durch wechselnde Strecken und Spawns entstehen.
+
+\paragraph{Reward-Komponenten.} Der Reward wird von Checkpoints (etwa 1\,000 je Episode, das entspricht rund 400 Checkpoints $\times$ 2,5) und dem Fortschrittsterm (etwa 1\,250) getragen. Die Rundenprämie trägt etwa 50 bei. Die übrigen positiven Terme sind klein. Bei den Strafen dominieren die Wandverweilstrafe (etwa $-30$ bis $-50$) und der Fahrzeugkontakt (etwa $-20$ bis $-40$), die Strafe für falsche Gates liegt bei etwa $-4$. Die Strafen sind damit sehr klein gegenüber den positiven Termen. Vermutlich geben sie nur wenig Anreiz, das Überholen oder die Wandbefreiung weiter zu verbessern.
+
+\paragraph{Fehlerverhalten.} Der Anteil der Fahrt in falscher Richtung sinkt von rund $20\,\%$ in der Anlaufphase auf wenige Prozent und am Ende auf etwa $1$--$2\,\%$. Da bereits etwa $10\,\%$ der Episoden mit einer Spawn-Position in falscher Fahrtrichtung beginnen, ist ein Teil der anfänglichen Fehler auf diese Startbedingungen zurückzuführen. Der Agent lernt also, seine Fahrtrichtung zu erkennen und zu korrigieren. Der Anteil der Episoden mit genau drei Gate-Fehlern erreicht um Episode 1\,000 sein Maximum (etwa 40\,\%) und sinkt danach auf etwa 10--15\,\%.
+
+\paragraph{Befreiungsquote.} Die Wandbefreiungsquote sinkt nach dem Durchbruch von etwa 87\,\% auf etwa 62--65\,\%. Vermutlich liegt das daran, dass der schnellere Agent Wände häufiger kurz streift, da kurze Berührungen unter 0,3\,s zwar als Wandeintritt gewertet werden, aber nicht als Befreiung zählen (siehe auch Abschnitt~\ref{sec:baseline}).
+
+\subsubsection{Generalisierung auf unbekannte Strecken}
+\label{sec:generalisierung}
+Tabelle~\ref{tab:gen} vergleicht den Agenten auf Basis-Strecken (sieben Strecken, 166 Episoden) mit dem Agenten auf leicht veränderten Bausteinen (sieben Strecken, 192 Episoden).
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{5.2cm}XX}
+\toprule
+\textbf{Kennzahl} & \textbf{Basis} & \textbf{Leicht verändert} \\
+\midrule
+Checkpoints & 547 [415; 652] & 431 [338; 544] \\
+Checkpoints pro Minute & 79,9 [75,2; 82,9] & 74,6 [70,6; 82,2] \\
+Strecke (m) & 8\,720 [6\,840; 10\,220] & 6\,880 [5\,470; 9\,340] \\
+Ø Geschwindigkeit (m/s) & 19,2 [17,8; 20,2] & 17,4 [15,0; 19,8] \\
+Wandzeit (\% der Fahrzeit) & 2,1 [0,5; 3,2] & 4,8 [2,4; 7,1] \\
+Wandeintritte pro Fahrminute & 1,13 & 2,65 \\
+Sekunden je Wandeintritt & 1,08 & 1,07 \\
+Fahrt in falscher Richtung (\%) & 1,4 & 2,9 \\
+Abbruch durch Zeitlimit (\%) & 68,3 & 57,6 \\
+Abbruch durch Stuck (\%) & 13,7 & 19,5 \\
+Abbruch durch falsche Gates (\%) & 8,4 & 11,1 \\
+Abbruch durch Überschlag (\%) & 6,8 & 4,8 \\
+Abbruch durch Idle (\%) & 2,1 & 5,1 \\
+\bottomrule
+\end{tabularx}
+\caption{Agent auf Basis-Strecken und auf Strecken mit leicht veränderten Bausteinen, Mittelwert über die Strecken [Spannweite]. Rest zu 100\,\%: Abbruch nach 60\,s ohne neuen Checkpoint.}
+\label{tab:gen}
+\end{table}
+
+Auf den Basis-Strecken erreichte ein Fahrzeug im Mittel 547 Checkpoints und 8\,720\,m bei 19,2\,m/s. 68,3\,\% der Episoden endeten durch das Zeitlimit, also ohne Fehler. Fahrzeuge, die das Zeitlimit erreichten, schafften im Mittel 656 Checkpoints bei 21,2\,m/s. Die Fahrt in falscher Richtung ist mit 1,4\,\% selten. Die Spawns entsprechen denen des Trainings: Nur 41\,\% der Episoden starten am Raster, 36\,\% zufällig, 19\,\% an Stuck-Stellen. Episoden, die an einer Stuck-Stelle begannen, erreichten im Mittel (über Builder-Episoden) etwa 385 Checkpoints, Raster-Starts etwa 564.
+
+Auf den leicht veränderten Bausteinen sinkt die Leistung: 431 Checkpoints (rund 21\,\% weniger), bezogen auf die Fahrzeit 74,6 statt 79,9 Checkpoints pro Minute (rund 7\,\% weniger). Die Wandzeit steigt von 2,1\,\% auf 4,8\,\% der Fahrzeit, die Wandeintritte pro Minute steigen von 1,13 auf 2,65 und der Anteil der Episoden, die durch Stuck enden, von 13,7\,\% auf 19,5\,\%. Die Sekunden je Wandeintritt bleiben dagegen gleich (1,08 gegenüber 1,07). Der Agent berührt die Wand also häufiger, verlässt sie aber nicht langsamer. Bei reinen Raster-Starts sinkt die Leistung von 564 auf 515 Checkpoints, bei Fahrzeugen, die das Zeitlimit erreichen, von 656 auf 574. Neben den häufigeren Abbrüchen sinkt also auch die Leistung der Fahrzeuge, die nicht scheitern. Der Agent zeigt eine gewisse Generalisierungsfähigkeit auf leicht veränderte Bausteine. Die Fahrleistung bleibt grundsätzlich erhalten, allerdings nehmen Wandkontakte und vorzeitige Abbrüche deutlich zu. Die Energieverteilung blieb in beiden Fällen nahezu identisch (33\,\% Grip, 23\,\% Höchstgeschwindigkeit, 44\,\% Beschleunigung).
+
+Wegen der kleinen Zahl an Strecken und der großen Streuung zwischen den Strecken (Spannweiten überlappen) ist der Unterschied als Tendenz zu verstehen. Die Streckenmittel stammen zudem von verschiedenen Zufallsstrecken, die Basis- und die leicht veränderten Strecken sind keine Paare.
+
+\paragraph{Stark veränderte Bausteine (nur qualitativ).} Stark veränderte Bausteine wurden nur qualitativ beobachtet, etwa eine Kreuzung mit einem Block in der Mitte, eine lange Gerade mit einem Block und einer schrägen Linie sowie eine sehr scharfe Kurve mit ungünstigen Checkpoints. Bei der Kreuzung mit Block schneiden die Fahrzeuge relativ gut ab, es fallen jedoch mehr Fahrzeuge aus. Bei der Geraden mit schräger Linie folgten die Fahrzeuge der Linie in eine V-förmige Sackgasse, ohne den Weg zu den Gates zu finden. Auch bei der sehr scharfen Kurve fuhren die Fahrzeuge häufig schon in den Nachbarteilen in die Wand. Der Agent folgt also den Gates, häufig stärker gewichtet als die Raycasts.
+
+\paragraph{Einfluss der Streckeneigenschaften}
+Die Unterschiede zwischen den Strecken lassen sich kaum durch den Untergrund erklären: Die Checkpoints pro Minute hängen nur schwach und nicht belastbar mit dem mittleren Grip zusammen. Die Streckenform wurde nicht erfasst.
+
+\subsubsection{Einfluss der dynamischen Energieverteilung}
+Ein systematischer Nachweis des Nutzens der Energieverteilung ist nicht möglich, da keine Vergleichsvariante ohne Energieverteilung trainiert wurde. Beobachtet wurde Folgendes: Die mittlere Verteilung ist über alle Testläufe nahezu konstant bei etwa 33\,\% Grip, 23\,\% Höchstgeschwindigkeit und 44\,\% Beschleunigung (Standardabweichung über die Builder-Episoden etwa 1,6 bis 3\,Prozentpunkte). Nach der Formel aus Abschnitt~\ref{sec:energie} ergeben sich daraus Faktoren von etwa 0,99 (Grip), 0,84 (Höchstgeschwindigkeit, Limit rund 30\,m/s) und 1,17 (Beschleunigung). Der Agent verschiebt Energie also weg von der Höchstgeschwindigkeit hin zur Beschleunigung. Das ist plausibel, da er mit einer mittleren Geschwindigkeit von rund 19,2\,m/s das Limit selten erreicht, es wurde aber nicht gesondert geprüft.
+
+Auf Eis ist der dem Grip zugewiesene Energieanteil etwas höher (etwa 36\,\% gegenüber 32\,\%). Der Agent scheint die Energieverteilung also in die erwartete Richtung anzupassen. Der Effekt ist klein, vermutlich wegen der niedrigen Änderungsrate der Energieverteilung ($0{,}01\,\mathrm{s^{-1}}$). Zusätzlich weist der Agent bei langsamer Fahrt einen größeren Energieanteil der Beschleunigung zu. Nächste Schritte wären eine höhere Änderungsrate sowie ein Vergleichstraining ohne Energieverteilung.
+
+\subsubsection{Vergleich mit der Baseline}
+\label{sec:baseline}
+Die Baseline fuhr auf zehn eigenen Strecken (212 Fahrzeug-Episoden), von denen die ersten sieben (155 Fahrzeug-Episoden) verwendet werden. Tabelle~\ref{tab:baseline} stellt sie dem Agenten auf den sieben Basis-Strecken gegenüber.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{5.2cm}XX}
+\toprule
+\textbf{Kennzahl} & \textbf{Agent} & \textbf{Regelung} \\
+\midrule
+Checkpoints & 547 [415; 652] & 244 [197; 349] \\
+Checkpoints pro Minute & 79,9 [75,2; 82,9] & 33,2 [31,3; 35,7] \\
+Strecke (m) & 8\,720 [6\,840; 10\,220] & 3\,947 [3\,252; 5\,515] \\
+Ø Geschwindigkeit (m/s) & 19,2 [17,8; 20,2] & 7,5 [6,4; 9,0] \\
+Wandzeit (\% der Fahrzeit) & 2,1 [0,5; 3,2] & 1,8 [0,5; 3,6] \\
+Wandeintritte pro Fahrminute & 1,13 & 0,67 \\
+Sekunden je Wandeintritt & 1,08 & 1,94 \\
+Abbruch durch Zeitlimit (\%) & 68,3 & 73,1 \\
+Abbruch durch Stuck (\%) & 13,7 & 16,3 \\
+Abbruch durch falsche Gates (\%) & 8,4 & 1,8 \\
+Abbruch durch Überschlag (\%) & 6,8 & 1,6 \\
+Abbruch durch Idle (\%) & 2,1 & 7,3 \\
+\bottomrule
+\end{tabularx}
+\caption{Agent und regelbasierte Baseline auf je sieben Basis-Strecken,  Mittelwert über die Strecken [Spannweite]. Rest zu 100\,\%: Abbruch nach 60\,s ohne neuen Checkpoint}
+\label{tab:baseline}
+\end{table}
+
+Der Agent erreichte im Mittel 547 Checkpoints je Episode, die Regelung 244. Bezogen auf die Fahrzeit sind es 79,9 gegenüber 33,2 Checkpoints pro Minute. Die Spannweiten überlappen nicht: die schlechteste Strecke des Agenten (415) liegt über der besten der Regelung (349). Auch bei reinen Raster-Starts ergibt sich dasselbe Bild (574 gegenüber 282 Checkpoints), der Unterschied liegt also nicht an den schweren Spawns.
+
+Der Unterschied ist im Wesentlichen ein Geschwindigkeitsunterschied: Die Regelung fährt mit einer festen Zielgeschwindigkeit von 9\,m/s (bei Fahrzeugen, die das Zeitlimit erreichen, liegt die mittlere Geschwindigkeit bei 9\,m/s mit vernachlässigbarer Streuung), der Agent erreicht im Mittel 19,2\,m/s. Die Zielgeschwindigkeit wurde in Vorversuchen eingestellt: Bei 12\,m/s geriet das Fahrzeug in Kurven häufig an die Außenwand und blieb dort hängen, da die Regelung die Geschwindigkeit nicht an die Kurve anpasst. Die 9\,m/s sind daher ein Kompromiss aus Tempo und Zuverlässigkeit und wurden nur durch Ausprobieren bestimmt. Der Agent kann dagegen vor Kurven langsamer fahren und auf Geraden beschleunigen, darin liegt sein Vorsprung.
+
+Dafür fährt die Regelung sicherer: Sie hat weniger Überschläge (1,6\,\% gegenüber 6,8\,\%) und weniger Abbrüche durch falsche Gates (1,8\,\% gegenüber 8,4\,\%). Beim Festklemmen unterscheiden sich beide kaum (Regelung: 16,3\,\%, Agent: 13,7\,\%) und die Regelung steht mit 1,8\,\% der Fahrzeit etwas kürzer in der Wand als der Agent (2,1\,\%), obwohl sie kaum eine Recovery-Strategie besitzt.
+
+Die Wandbefreiungsquote (Anteil der Wandeintritte mit gezählter Befreiung) liegt bei der Regelung bei 87\,\% und beim Agenten bei 52\,\%. Das bedeutet jedoch nicht, dass der Agent nur in etwa der Hälfte der Fälle wieder aus der Wand kommt: Jeder Wandkontakt zählt als Eintritt, als Befreiung aber nur, wenn er mindestens 0,3\,s gedauert hat. Außer wenn eine Episode in der Wand endet, verlässt das Fahrzeug die Wand nach jedem Eintritt wieder. Pro Episode kann sich die Zahl der Eintritte und Austritte daher höchstens um eins unterscheiden. Größere Differenzen, etwa 26 Eintritte bei nur 13 gezählten Befreiungen, entstehen durch kurze Berührungen unter 0,3\,s. Die niedrigere Quote zeigt also, dass beim Agenten ein größerer Anteil der Wandkontakte sehr kurz ist. Als Maß für die Fähigkeit zur Befreiung ist sie nicht geeignet. Aussagekräftiger sind die Wandzeit und der Anteil der Stuck-Abbrüche.
+
+Ergänzend wurde informell ausprobiert, ein Fahrzeug manuell zu steuern. Dabei gelang es dem Autor nicht, den Agenten im Rennen zu übertreffen. Da der Autor wenig Erfahrung mit Rennspielen hat und keine Messwerte erfasst wurden, ist dies nur ein subjektiver Eindruck und kein Vergleich mit menschlicher Fahrleistung.
+
+\subsection{Mögliche weitere Verbesserungen für die Zukunft}
+\begin{itemize}
+    \item \textbf{Stärkere Baseline:} Eine geschwindigkeitsadaptive Regelung (langsamer in Kurven, schneller auf Geraden, Recovery bei Wandkontakt) wäre die aussagekräftigere Vergleichsgröße.
+    \item \textbf{Verkehrsfahrzeuge:} Der Builder kann Fahrzeuge ohne KI erzeugen, die mit fester Geschwindigkeit fahren oder als Hindernisse stehen. Die Funktion war implementiert, wurde aber abgeschaltet, da sie in seltenen Fällen zu Abstürzen führte. Ein stabiler Einsatz würde das Überholtraining ermöglichen.
+    \item \textbf{Hyperparameter-Optimierung:} Bisher überwiegend Standardwerte.
+          Die Bewertung einer Konfiguration basiert auf Trainings mit 1000 bis 1800 Fahrzeug-Episoden. Bei einer so kleinen Stichprobe sind schnelle, aber instabile Läufe im Vorteil.
+    \item \textbf{Längeres Training und stärkere Parallelisierung:} Offen ist, warum eine höherer Simulationsgeschwindigkeit und ein anderer Rechner das Fahrverhalten verändern (vermutlich Physik-Zeitschritt und Timing-Abhängigkeiten).
+    \item \textbf{Energieverteilung:} Höhere Änderungsrate und Vergleich mit einer Variante ohne Energie.
+    \item \textbf{Robustheit auf stark veränderten Bausteinen:} Ein Gedächtnis oder eine Streckenvorschau über mehr als drei Gates könnte helfen, Sackgassen zu vermeiden.
+    \item \textbf{Taktisches Mehrfahrzeugverhalten} (Überholen, Verteidigen) als eigener Schwerpunkt.
+\end{itemize}
+
+\section{Fazit}
+\paragraph{Generalisierung.} Der Agent generalisiert auf neue Kombinationen bekannter Bausteine und, mit Einbußen, auf leicht veränderte Bausteine. Auf diesen erreicht er rund 21\,\% weniger Checkpoints (rund 7\,\% weniger pro Minute), steht länger in der Wand und scheitert häufiger durch Stuck (19,5\,\% statt 13,7\,\%), fährt aber weiterhin sinnvoll. Auf stark veränderten Bausteinen stößt er an Grenzen, da er den Gates folgt und kein Gedächtnis hat.
+
+\paragraph{Vergleich mit der Regelung.} Der Agent erreicht auf Basis-Strecken mehr als doppelt so viele Checkpoints wie die einfache Regelung, vor allem weil er mit 19 statt 7,5\,m/s fährt. Die Regelung fährt sicherer, ist aber durch ihre feste Zielgeschwindigkeit von 9\,m/s begrenzt. Eine gut abgestimmte, adaptive Regelung wurde nicht verglichen und könnte den Agenten übertreffen.
+
+\paragraph{Energieverteilung und Ausblick.} Die im KI-Projekt festgestellten Schwächen wurden verbessert: Das Festklemmen in Wänden wird durch die Reward-Gestaltung und gezielte Spawns (Wandrand, Nase an der Wand, Stuck-Stellen) deutlich besser behandelt, auch wenn noch immer 13,7\,\% der Fahrzeug-Episoden durch Stuck enden. Die ständig wechselnden Strecken fördern die Generalisierung. Die Energieverteilung nutzt der Agent dagegen kaum: Sie bleibt nahezu konstant und folgt dem Untergrund nur schwach. Mit $r=0{,}01\,\mathrm{s^{-1}}$ ist die Umverteilung zu langsam, um sie etwa auf Geraden für höhere Geschwindigkeiten einzusetzen. Offen bleiben ein kompetitiveres Fahrverhalten und etwas mehr Robustheit.
+
+% ============================================================
+\appendix
+\newpage
+\section{Anhang}
+
+\subsection{Konfiguration des Trainings}
+
+Tabelle~\ref{tab:config} fasst die wichtigsten Parameter aus dem Konfigurationslog zusammen.
+
+\begin{table}[ht]
+\centering
+\caption{Wichtigste Trainingsparameter}
+\label{tab:config}
+\begin{tabular}{@{}l p{8.5cm} l@{}}
+\toprule
+Bereich & Parameter & Wert \\
+\midrule
+Builder   & Fahrzeuge pro Strecke (\texttt{car\_count}) & 8 \\
+          & Dauer der Builder-Episode (\texttt{episode\_seconds}) & 600\,s \\
+          & Builder-Episoden pro Strecke (\texttt{episodes\_per\_track}) & 2 \\
+          & Spawn-Anteile: zufällig / Rand / falsche Richtung / Wand / Cluster & 40 / 10 / 10 / 5 / 20\,\% \\
+\midrule
+Generator & Rastergröße (\texttt{grid\_size}) & $32 \times 20$ \\
+          & Max. Streckenteile (\texttt{max\_pieces}) & 90 \\
+          & Waypoints (\texttt{waypoint\_count}) & 3 \\
+\midrule
+Grip-Feld & Minimaler Grip (\texttt{min\_grip}) & 0{,}3 \\
+          & Eis unter / Asphalt über & 0{,}4 / 0{,}9 \\
+          & Anteil rutschiger Fläche & 4--25\,\% \\
+\midrule
+Fahrzeug  & Basis-Höchstgeschwindigkeit & $35\,\mathrm{m/s}$ \\
+          & Größenfaktor & 0{,}8 \\
+          & Energy Rate- / Mindest-Multiplikator & 0{,}01 / 0{,}5 \\
+\midrule
+Controller & Checkpoint- / Runden-Reward & 2{,}5 / 25 \\
+          & Fortschritts- / Heading-Skalierung & 0{,}25 / 0{,}5 \\
+          & Überholen / Überholtwerden & $+0{,}5$ / $-0{,}7$ \\
+          & Wandstrafe (\texttt{wall\_penalty}, max.) & 0{,}1 (0{,}4) \\
+          & Wand-Escape: Refund-Faktor / Bonus & 0{,}55 / 2{,}5 \\
+          & Fahrzeugkontakt & $-1{,}5$ \\
+          & Falsches Gate (max. 3 pro Episode) & $-5$ \\
+          & Stuck-Strafe nach 30\,s & $-5$ \\
+          & Abbruch ohne Fortschritt / Stillstand ($<1\,\mathrm{m/s}$) & 60\,s / 8\,s \\
+\midrule
+Engine    & Physik-Ticks pro Sekunde / Zeitskala & 60 / 1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+
+
+
+
+
+\subsection{Installationsanleitung}
+\subsubsection{Voraussetzungen}
+Entwickelt wurde unter Windows 11 mit folgenden Versionen:
+\begin{itemize}
+    \item Godot 4.1 (Mono-/.NET-Version)
+    \item .NET SDK 6.0
+    \item Python 3.10
+\end{itemize}
+
+\subsubsection{Einrichtung}
+Zunächst wird das Projekt als ZIP-Datei aus dem Git-Repository heruntergeladen, entpackt und in Godot über die Datei \texttt{project.godot} importiert. Anschließend wird über Anaconda Prompt im Projektordner eine virtuelle Python-Umgebung angelegt, aktiviert und mit den benötigten Paketen versehen:
+
+\begin{lstlisting}
+conda create -n godot_rl_env python=3.10
+conda activate godot_rl_env
+cd <projektordner>
+python -m pip install stable-baselines3==2.4.0 torch==2.8.0 numpy==1.26.4 gymnasium==1.0.0
+python -m pip install godot-rl
+\end{lstlisting}
+
+Alle folgenden Befehle werden im Projektordner bei aktivierter Umgebung ausgeführt.
+
+\subsubsection{Logger-Pfade}
+Die Log-Pfade sind absolut hinterlegt, sowohl in der exportierten Datei
+\path{Racemaptest.exe} als auch in der Szene \path{Track.tscn} (Node
+\texttt{Logger}). Sie erwarten den Projektordner unter
+\path{F:\Racemaptest\Racemaptest}. Ein neuer Export ist nicht nötig, wenn dieser Pfad nachgebildet wird. Dazu wird der entpackte Projektordner in \texttt{Racemaptest} umbenannt und z.\,B.\ unter \path{C:\RL_Test\Racemaptest\Racemaptest} abgelegt. Anschließend wird \path{C:\RL_Test} in der Eingabeaufforderung als Laufwerk \texttt{F:} eingebunden:
+\begin{lstlisting}
+subst F: C:\RL_Test
+\end{lstlisting}
+Die Zuordnung gilt bis zum Neustart und kann mit \texttt{subst F: /d} entfernt werden. Ist \texttt{F:} bereits belegt, kann die Ordnerstruktur \path{Racemaptest\Racemaptest} direkt auf diesem Laufwerk angelegt werden. 
+Alternativ werden die Pfade an den eigenen Speicherort angepasst: der \texttt{Onnx Model Path} beim Node \texttt{Sync} und die \texttt{\_path}-Variablen im Skript \path{Logger.gd}. Damit die geänderten Log-Pfade auch in der \texttt{EXE} wirken, muss das Projekt neu exportiert werden.
+
+\subsubsection{Trainiertes Modell ausführen}
+
+\paragraph{Variante A: direkt in Godot (ONNX).}
+In der Szene \texttt{Track.tscn} wird beim Node \texttt{Sync} der \texttt{Control Mode} auf \texttt{Onnx Inference} gesetzt. Das Modell \texttt{racemap\_13\_neu.onnx} liegt direkt im Projektordner. Als \texttt{Onnx Model Path} wird sein vollständiger Pfad eingetragen, bei der oben beschriebenen Ordnerstruktur:
+\begin{center}
+\path{F:\Racemaptest\Racemaptest\racemap_13_neu.onnx}
+\end{center}
+Danach wird das Projekt über den Play-Button gestartet. Eine Konsole ist dafür nicht erforderlich.
+
+
+\paragraph{Variante B: über Python.}
+Mit der exportierten Anwendung kann der gespeicherte Checkpoint ausgeführt werden:
+
+\begin{lstlisting}
+python stable_baselines3_example.py --inference --viz --env_path=bin\Racemaptest.exe --resume_model_path=logs\sb3\racemap_13_night_checkpoints\racemap_13_night_3000000_steps
+\end{lstlisting}
+
+\subsubsection{Training}
+Das Training wird über Python gestartet und kann direkt mit der exportierten Anwendung \texttt{Racemaptest.exe} durchgeführt werden:
+\begin{lstlisting}
+python stable_baselines3_example.py --n_steps=512 --batch_size=256 --n_epochs=5 --target_kl=0.02 --learning_rate=0.00005 --clip_range=0.15 --gamma=0.995 --ent_coef=0.001 --env_path=bin\Racemaptest.exe --experiment_name=neuer_lauf --save_checkpoint_frequency=100_000 --timesteps=3_000_000
+\end{lstlisting}
+
+Um das vorhandene Modell weiterzutrainieren, wird zusätzlich dessen Pfad
+angegeben:
+
+\begin{lstlisting}
+python stable_baselines3_example.py --env_path=bin\Racemaptest.exe --timesteps=3000000 --experiment_name=neuer_lauf --save_checkpoint_frequency=100000 --resume_model_path=logs\sb3\racemap_13_night_checkpoints\racemap_13_night_3000000_steps
+\end{lstlisting}
+
+Mit \texttt{-{}-viz} wird die Simulation während des Trainings angezeigt.
+
+Sollen Einstellungen geändert werden, kann stattdessen in Godot trainiert werden. Die Parameter für Streckengenerierung, Logger, Grip und Spawns befinden sich in den Nodes der Szene \texttt{Track.tscn}, die Rewards im Node \texttt{AIController3D} der Szene \texttt{Car.tscn}. Beim Node \texttt{Sync} muss der \texttt{Control Mode} auf \texttt{Training} gesetzt sein. Dann wird das Skript ohne \texttt{-{}-env\_path} gestartet und anschließend in Godot der Play-Button gedrückt. Damit Änderungen auch in der \texttt{.exe} wirken, muss das Projekt neu exportiert werden.
+
+\subsubsection{Steuerung}
+Während der Ausführung stehen folgende Tasten zur Verfügung:
+
+\begin{itemize}
+    \item \textbf{F1:} Zeigt die vorhandenen Streckenteile in einem Debug-Raster an.
+    \item \textbf{F2:} Blendet die Fahrzeuginformationen ein bzw. aus.
+    \item \textbf{F3:} Wechselt zwischen der Standardkamera und den Kameras der einzelnen Fahrzeuge.
+    \item \textbf{F4:} Zeigt das Grip-Feld an.
+    \item \textbf{Leertaste / Enter:} Erzeugt eine neue Strecke.
+\end{itemize}
+
+Folgt die Kamera (F3) einem Fahrzeug, kann dieses auch manuell übernommen werden. Gefahren wird mit den Pfeiltasten, die Energieverteilung wird über die Tasten U, I, O, J, K und L verändert.
+
+\subsection{Projektstruktur}
+
+Das Projekt ist in mehrere Verzeichnisse unterteilt, die unterschiedliche Aufgaben übernehmen. Hier sind die wesentlichen Bestandteile der Verzeichnisstruktur dargestellt.
+
+\begin{verbatim}
+Racemaptest/
+├── addons/             # Godot-Erweiterungen
+├── bin/                # Exportierte Anwendung (Racemaptest.exe)
+├── Scenes/             # Godot-Szenen
+├── Scripts/            # GDScript-Implementierungen
+│   └── grip/           # Grip- und Reibungsberechnung
+├── src/                # Python-Projekt
+├── logs/               # Trainingsprotokolle
+├── Material/           # Materialien
+├── project.godot       # Godot-Projektkonfiguration
+├── pyproject.toml      # Python-Projektkonfiguration
+├── stable_baselines3_example.py  # Skript für Training
+├── racemap_13_neu.onnx # Exportiertes KI-Modell
+└── track_pieces/       # Streckenelemente
+    ├── raw.tscn
+    ├── Gerade/
+    │   └── gerade_a.tscn
+    ├── Haarnadel/
+    │   ├── haarnadel_a.tscn
+    │   └── haarnadel_b.tscn
+    ├── Kehre/
+    │   ├── kehre_a.tscn
+    │   └── kehre_b.tscn
+    ├── Kreuzung/
+    │   ├── kreuzung_a.tscn
+    │   └── kreuzung_b.tscn
+    ├── Kurve/
+    │   └── kurve_a.tscn
+    ├── Lange Gerade/
+    │   └── lange_grade_a.tscn
+    ├── Lange Kurve/
+    │   ├── lange_kurve_a.tscn
+    │   └── lange_kurve_b.tscn
+    ├── Schikane/
+    │   ├── schikane_a.tscn
+    │   └── schikane_b.tscn
+    └── Runde/          # Teil von "Stark veränderte Bausteine"
+        └── runde_a.tscn
+
+
+\end{verbatim}
+\end{document}
