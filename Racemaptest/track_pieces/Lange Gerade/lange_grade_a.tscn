@@ -1,0 +1,184 @@
+[gd_scene load_steps=16 format=3 uid="uid://r0rtrrsuwlk"]
+
+[ext_resource type="Script" path="res://Scripts/grip/gripSurface.gd" id="1_dtvbr"]
+[ext_resource type="Material" uid="uid://crbg5bb0po673" path="res://Material/Street.tres" id="2_myavq"]
+[ext_resource type="Material" uid="uid://bhirx4kdkw1fq" path="res://Material/Water.tres" id="3_rbr56"]
+[ext_resource type="Material" uid="uid://dg4pvmdc321b4" path="res://Material/Ice.tres" id="4_gvdip"]
+
+[sub_resource type="PhysicsMaterial" id="PhysicsMaterial_wahcy"]
+
+[sub_resource type="HeightMapShape3D" id="HeightMapShape3D_eakse"]
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_3rwoe"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_m14q1"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_m5rv6"]
+albedo_color = Color(1, 0.490196, 0, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_h0317"]
+material = SubResource("StandardMaterial3D_m5rv6")
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_4gly7"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_resyi"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_m6eyt"]
+albedo_color = Color(1, 0.490196, 0, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_mnjsm"]
+material = SubResource("StandardMaterial3D_m6eyt")
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_d764w"]
+
+[node name="Grade" type="Node3D"]
+
+[node name="Boden" type="StaticBody3D" parent="."]
+transform = Transform3D(30, 0, 0, 0, 10, 0, 0, 0, 10, 0, 0, 0)
+collision_layer = 7
+collision_mask = 7
+axis_lock_linear_x = true
+axis_lock_linear_y = true
+axis_lock_linear_z = true
+axis_lock_angular_x = true
+axis_lock_angular_y = true
+axis_lock_angular_z = true
+physics_material_override = SubResource("PhysicsMaterial_wahcy")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Boden"]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0)
+shape = SubResource("HeightMapShape3D_eakse")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Boden"]
+layers = 7
+mesh = SubResource("PlaneMesh_3rwoe")
+script = ExtResource("1_dtvbr")
+asphalt_material = ExtResource("2_myavq")
+wet_material = ExtResource("3_rbr56")
+ice_material = ExtResource("4_gvdip")
+
+[node name="Strecke" type="Node3D" parent="."]
+
+[node name="Wand" type="Area3D" parent="Strecke"]
+transform = Transform3D(55, 0, 0, 0, 10, 0, 0, 0, 2, 0, 0, -9)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Strecke/Wand"]
+shape = SubResource("BoxShape3D_m14q1")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Strecke/Wand"]
+transform = Transform3D(1, 0, 2.98023e-08, 0, 1, 0, -4.65661e-10, 0, 1, 0, 0, 0)
+mesh = SubResource("BoxMesh_h0317")
+
+[node name="Hardwand" type="StaticBody3D" parent="Strecke/Wand"]
+transform = Transform3D(1, 0, 2.32831e-10, 0, 0.75, 0, -3.10441e-10, 0, 0.75, 0, 0, 0)
+collision_layer = 3
+collision_mask = 3
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Strecke/Wand/Hardwand"]
+shape = SubResource("BoxShape3D_4gly7")
+
+[node name="Wand2" type="Area3D" parent="Strecke"]
+transform = Transform3D(55, 0, 0, 0, 10, 0, 0, 0, 2, 0, 0, 9)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Strecke/Wand2"]
+shape = SubResource("BoxShape3D_m14q1")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Strecke/Wand2"]
+transform = Transform3D(1, 0, 2.98023e-08, 0, 1, 0, -4.65661e-10, 0, 1, 0, 0, 0)
+mesh = SubResource("BoxMesh_h0317")
+
+[node name="Hardwand" type="StaticBody3D" parent="Strecke/Wand2"]
+transform = Transform3D(1, 0, 2.32831e-10, 0, 0.75, 0, -3.10441e-10, 0, 0.75, 0, 0, 0)
+collision_layer = 3
+collision_mask = 3
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Strecke/Wand2/Hardwand"]
+shape = SubResource("BoxShape3D_4gly7")
+
+[node name="Gate" type="Node3D" parent="Strecke"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 0, 0)
+
+[node name="Sideleft" type="Area3D" parent="Strecke/Gate"]
+transform = Transform3D(-1.74846e-07, 0, 4, 0, 12, 0, -4, 0, -1.74846e-07, 0, 4, 8)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Strecke/Gate/Sideleft"]
+shape = SubResource("BoxShape3D_resyi")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Strecke/Gate/Sideleft"]
+transform = Transform3D(1, 0, 2.98023e-08, 0, 1, 0, -4.65661e-10, 0, 1, 0, 0, 0)
+mesh = SubResource("BoxMesh_mnjsm")
+
+[node name="Hardwand" type="StaticBody3D" parent="Strecke/Gate/Sideleft"]
+transform = Transform3D(0.75, 0, 2.32831e-10, 0, 0.75, 0, -2.32831e-10, 0, 0.75, 0, 0, 0)
+collision_layer = 3
+collision_mask = 3
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Strecke/Gate/Sideleft/Hardwand"]
+shape = SubResource("BoxShape3D_d764w")
+
+[node name="Sideright" type="Area3D" parent="Strecke/Gate"]
+transform = Transform3D(-1.74846e-07, 0, 4, 0, 12, 0, -4, 0, -1.74846e-07, 0, 4, -8)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Strecke/Gate/Sideright"]
+shape = SubResource("BoxShape3D_resyi")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Strecke/Gate/Sideright"]
+transform = Transform3D(1, 0, 2.98023e-08, 0, 1, 0, -4.65661e-10, 0, 1, 0, 0, 0)
+mesh = SubResource("BoxMesh_mnjsm")
+
+[node name="Hardwand" type="StaticBody3D" parent="Strecke/Gate/Sideright"]
+transform = Transform3D(0.75, 0, 2.32831e-10, 0, 0.75, 0, -2.32831e-10, 0, 0.75, 0, 0, 0)
+collision_layer = 3
+collision_mask = 3
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Strecke/Gate/Sideright/Hardwand"]
+shape = SubResource("BoxShape3D_d764w")
+
+[node name="Gate2" type="Node3D" parent="Strecke"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -28, 0, 0)
+
+[node name="Sideleft" type="Area3D" parent="Strecke/Gate2"]
+transform = Transform3D(-1.74846e-07, 0, 4, 0, 12, 0, -4, 0, -1.74846e-07, 0, 4, 8)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Strecke/Gate2/Sideleft"]
+shape = SubResource("BoxShape3D_resyi")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Strecke/Gate2/Sideleft"]
+transform = Transform3D(1, 0, 2.98023e-08, 0, 1, 0, -4.65661e-10, 0, 1, 0, 0, 0)
+mesh = SubResource("BoxMesh_mnjsm")
+
+[node name="Hardwand" type="StaticBody3D" parent="Strecke/Gate2/Sideleft"]
+transform = Transform3D(0.75, 0, 2.32831e-10, 0, 0.75, 0, -2.32831e-10, 0, 0.75, 0, 0, 0)
+collision_layer = 3
+collision_mask = 3
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Strecke/Gate2/Sideleft/Hardwand"]
+shape = SubResource("BoxShape3D_d764w")
+
+[node name="Sideright" type="Area3D" parent="Strecke/Gate2"]
+transform = Transform3D(-1.74846e-07, 0, 4, 0, 12, 0, -4, 0, -1.74846e-07, 0, 4, -8)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Strecke/Gate2/Sideright"]
+shape = SubResource("BoxShape3D_resyi")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Strecke/Gate2/Sideright"]
+transform = Transform3D(1, 0, 2.98023e-08, 0, 1, 0, -4.65661e-10, 0, 1, 0, 0, 0)
+mesh = SubResource("BoxMesh_mnjsm")
+
+[node name="Hardwand" type="StaticBody3D" parent="Strecke/Gate2/Sideright"]
+transform = Transform3D(0.75, 0, 2.32831e-10, 0, 0.75, 0, -2.32831e-10, 0, 0.75, 0, 0, 0)
+collision_layer = 3
+collision_mask = 3
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Strecke/Gate2/Sideright/Hardwand"]
+shape = SubResource("BoxShape3D_d764w")
+
+[node name="Checkpoints" type="Node3D" parent="."]
+
+[node name="Marker3D" type="Marker3D" parent="Checkpoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25, 0, 0)
+gizmo_extents = 2.59
+
+[node name="Marker3D2" type="Marker3D" parent="Checkpoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 0, 0)
+gizmo_extents = 2.59

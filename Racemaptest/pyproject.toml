@@ -1,0 +1,19 @@
+[project]
+name = "racemaptest"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Crafter04", email = "90895839+Crafter04@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "godot-rl>=0.8.2",
+]
+
+[project.scripts]
+racemaptest = "racemaptest:main"
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"

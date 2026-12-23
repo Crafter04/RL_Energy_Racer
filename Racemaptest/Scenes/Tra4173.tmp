@@ -1,0 +1,32 @@
+[gd_scene load_steps=6 format=3 uid="uid://cpgmhoklxe4is"]
+
+[ext_resource type="Script" path="res://Scripts/Track builder 3d.gd" id="1_ammbh"]
+[ext_resource type="PackedScene" uid="uid://bddpfuexgblvn" path="res://Scenes/Car.tscn" id="2_wfjfq"]
+[ext_resource type="Script" path="res://Scripts/track_generator.gd" id="2_yx8xt"]
+[ext_resource type="Script" path="res://addons/godot_rl_agents/sync.gd" id="4_smxyd"]
+[ext_resource type="Script" path="res://Scenes/egsge.gd" id="5_c303g"]
+
+[node name="Track" type="Node3D" node_paths=PackedStringArray("generator", "camera")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.137516, 0, 0.193848)
+script = ExtResource("1_ammbh")
+generator = NodePath("Generator")
+cell_size = 20.0
+camera = NodePath("Camera3D")
+car_scene = ExtResource("2_wfjfq")
+
+[node name="Generator" type="Node2D" parent="."]
+script = ExtResource("2_yx8xt")
+draw_debug = false
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, -4.37114e-08, 1, 0, -1, -4.37114e-08, 0, 180, 10)
+current = true
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="Camera3D"]
+light_energy = 4.0
+
+[node name="Sync" type="Node" parent="."]
+script = ExtResource("4_smxyd")
+
+[node name="Node3D" type="Node3D" parent="."]
+script = ExtResource("5_c303g")

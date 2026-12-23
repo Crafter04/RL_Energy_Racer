@@ -1,0 +1,54 @@
+[gd_scene load_steps=8 format=3 uid="uid://cpgmhoklxe4is"]
+
+[ext_resource type="Script" path="res://Scripts/Track builder 3d.gd" id="1_ammbh"]
+[ext_resource type="PackedScene" uid="uid://bddpfuexgblvn" path="res://Scenes/Car.tscn" id="2_wfjfq"]
+[ext_resource type="Script" path="res://Scripts/track_generator.gd" id="2_yx8xt"]
+[ext_resource type="Script" path="res://Scripts/camscript.gd" id="4_rodas"]
+[ext_resource type="Script" path="res://addons/godot_rl_agents/sync.gd" id="4_smxyd"]
+[ext_resource type="Script" path="res://Scripts/grip/grip_field.gd" id="6_48m07"]
+[ext_resource type="Script" path="res://Scripts/Logger.gd" id="7_23lqg"]
+
+[node name="Track" type="Node3D" node_paths=PackedStringArray("generator", "camera")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.137516, 0, 0.193848)
+script = ExtResource("1_ammbh")
+generator = NodePath("Generator")
+cell_size = 20.0
+camera = NodePath("Camera3D")
+car_scene = ExtResource("2_wfjfq")
+car_count = 8
+episode_seconds = 600.0
+episodes_per_track = 2
+random_spawn_share = 0.4
+wrong_way_spawn_share = 0.1
+wall_spawn_share = 0.05
+
+[node name="Generator" type="Node2D" parent="."]
+script = ExtResource("2_yx8xt")
+draw_debug = false
+show_waypoints = false
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, -4.37114e-08, 1, 0, -1, -4.37114e-08, 0, 180, 10)
+current = true
+script = ExtResource("4_rodas")
+soft_takeover = false
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="Camera3D"]
+light_energy = 4.0
+
+[node name="Sync" type="Node" parent="."]
+script = ExtResource("4_smxyd")
+control_mode = 2
+onnx_model_path = "F:\\Racemaptest\\Racemaptest\\racemap_13_neu.onnx"
+
+[node name="Gripfield" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.143512, 0, 0.0784016)
+script = ExtResource("6_48m07")
+min_grip = 0.3
+threshold = 0.06
+softness = 0.5
+asphalt_above = 0.9
+
+[node name="Logger" type="Node3D" parent="."]
+script = ExtResource("7_23lqg")
+enabled = false

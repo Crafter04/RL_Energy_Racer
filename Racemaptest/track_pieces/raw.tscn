@@ -1,0 +1,95 @@
+[gd_scene load_steps=8 format=3 uid="uid://bgntujl03ij6s"]
+
+[sub_resource type="PhysicsMaterial" id="PhysicsMaterial_wahcy"]
+
+[sub_resource type="HeightMapShape3D" id="HeightMapShape3D_eakse"]
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_3rwoe"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_m14q1"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_vgs23"]
+albedo_color = Color(1, 0.490196, 0, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_h0317"]
+material = SubResource("StandardMaterial3D_vgs23")
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_4gly7"]
+
+[node name="Grade" type="Node3D"]
+
+[node name="Boden" type="StaticBody3D" parent="."]
+transform = Transform3D(10, 0, 0, 0, 10, 0, 0, 0, 10, 0, 0, 0)
+collision_layer = 7
+collision_mask = 7
+axis_lock_linear_x = true
+axis_lock_linear_y = true
+axis_lock_linear_z = true
+axis_lock_angular_x = true
+axis_lock_angular_y = true
+axis_lock_angular_z = true
+physics_material_override = SubResource("PhysicsMaterial_wahcy")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Boden"]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0)
+shape = SubResource("HeightMapShape3D_eakse")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Boden"]
+layers = 7
+mesh = SubResource("PlaneMesh_3rwoe")
+
+[node name="Strecke" type="Node3D" parent="."]
+
+[node name="Wand" type="Area3D" parent="Strecke"]
+transform = Transform3D(-4.37114e-08, 0, 6.60893, 0, 1, 0, -1, 0, -2.88886e-07, 4.32832, -1.90735e-06, 0.629763)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Strecke/Wand"]
+shape = SubResource("BoxShape3D_m14q1")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Strecke/Wand"]
+transform = Transform3D(1, 0, 2.98023e-08, 0, 1, 0, -4.65661e-10, 0, 1, 0, 0, 0)
+mesh = SubResource("BoxMesh_h0317")
+
+[node name="Hardwand" type="StaticBody3D" parent="Strecke/Wand"]
+transform = Transform3D(0.75, 0, 2.32831e-10, 0, 0.75, 0, -2.32831e-10, 0, 0.75, 0, 0, 0)
+collision_layer = 3
+collision_mask = 3
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Strecke/Wand/Hardwand"]
+shape = SubResource("BoxShape3D_4gly7")
+
+[node name="Wand2" type="Area3D" parent="Strecke"]
+transform = Transform3D(0.694407, 0, 7.19582, 0, 1, 0, -0.719582, 0, 6.94407, 2.80368, 9.53674e-07, 1.67203)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Strecke/Wand2"]
+shape = SubResource("BoxShape3D_m14q1")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Strecke/Wand2"]
+transform = Transform3D(1, 0, 2.98023e-08, 0, 1, 0, -4.65661e-10, 0, 1, 0, 0, 0)
+mesh = SubResource("BoxMesh_h0317")
+
+[node name="Hardwand" type="StaticBody3D" parent="Strecke/Wand2"]
+transform = Transform3D(0.75, 0, 2.32831e-10, 0, 0.75, 0, -2.32831e-10, 0, 0.75, 0, 0, 0)
+collision_layer = 3
+collision_mask = 3
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Strecke/Wand2/Hardwand"]
+shape = SubResource("BoxShape3D_4gly7")
+
+[node name="Wand3" type="Area3D" parent="Strecke"]
+transform = Transform3D(-0.608996, 0, 7.93173, 0, 1, 0, -0.793173, 0, -6.08996, 3.36813, 0, -2.37955)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Strecke/Wand3"]
+shape = SubResource("BoxShape3D_m14q1")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Strecke/Wand3"]
+transform = Transform3D(1, 0, 2.98023e-08, 0, 1, 0, -4.65661e-10, 0, 1, 0, 0, 0)
+mesh = SubResource("BoxMesh_h0317")
+
+[node name="Hardwand" type="StaticBody3D" parent="Strecke/Wand3"]
+transform = Transform3D(0.75, 0, 2.32831e-10, 0, 0.75, 0, -2.32831e-10, 0, 0.75, 0, 0, 0)
+collision_layer = 3
+collision_mask = 3
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Strecke/Wand3/Hardwand"]
+shape = SubResource("BoxShape3D_4gly7")
